@@ -1,0 +1,21 @@
+here is the thing, I have a table of customers with these fields:
+
+invoice_no	customer_id	gender	age	category	quantity	price	payment_method	invoice_date	shopping_mall
+
+
+total entries = 99457
+
+
+
+and table of sales as:
+
+Order Date	Order ID	Product	Quantity Ordered	Price Each	Cost price	turnover	margin
+
+
+total entries = 185950
+
+
+
+These tables are unrelated, but can you somehow use them to make a real looking dataset of 100K entries ?
+
+We can have customer table, order table and product table using this data, right ?

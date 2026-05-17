@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Stackelberg Load Balancer</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #020b02;
+    --surface: #071007;
+    --border: #0f2e0f;
+    --green: #00ff41;
+    --green-dim: #00bb30;
+    --green-faint: #003310;
+    --red: #ff3131;
+    --amber: #ffcc00;
+    --text: #b8ffb8;
+    --text-dim: #3a7a3a;
+    --glow: 0 0 10px #00ff4155;
+    --glow-lg: 0 0 30px #00ff4188, 0 0 60px #00ff4133;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    cursor: crosshair;
+    user-select: none;
+  }
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 3px,
+      rgba(0,0,0,0.08) 3px, rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ── PAGES ── */
+  .page { display: none; position: absolute; inset: 0; }
+  .page.active { display: flex; }
+
+  /* ── PAGE 1: WELCOME ── */
+  #page-welcome { flex-direction: column; align-items: center; justify-content: center; }
+  .welcome-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: 0.5;
+  }
+  .welcome-content { position: relative; text-align: center; z-index: 1; }
+  .eyebrow { font-size: 11px; letter-spacing: 8px; color: var(--text-dim); margin-bottom: 24px; animation: fadeUp 1s ease both; }
+  .main-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(52px, 9vw, 110px);
+    font-weight: 900; color: var(--green);
+    text-shadow: var(--glow-lg);
+    letter-spacing: 12px; line-height: 1;
+    animation: fadeUp 1s 0.2s ease both;
+  }
+  .title-underline {
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--green), transparent);
+    box-shadow: var(--glow);
+    margin: 20px auto; width: 80%;
+    animation: expand 1s 0.5s ease both;
+  }
+  .subtitle { font-size: 13px; letter-spacing: 4px; color: var(--text-dim); margin-bottom: 56px; animation: fadeUp 1s 0.4s ease both; }
+  .enter-btn {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px; letter-spacing: 4px; color: var(--green);
+    background: transparent; border: 1px solid var(--green);
+    padding: 14px 40px; cursor: pointer;
+    box-shadow: var(--glow);
+    animation: fadeUp 1s 0.6s ease both;
+    position: relative; overflow: hidden; transition: box-shadow 0.2s, letter-spacing 0.2s;
+  }
+  .enter-btn::before {
+    content: ''; position: absolute; inset: 0;
+    background: var(--green-faint);
+    transform: scaleX(0); transform-origin: left; transition: transform 0.2s ease;
+  }
+  .enter-btn:hover::before { transform: scaleX(1); }
+  .enter-btn:hover { box-shadow: var(--glow-lg); }
+  .enter-btn span { position: relative; z-index: 1; }
+  .corner { position: absolute; width: 16px; height: 16px; }
+  .corner-tl { top: 20px; left: 20px; border-top: 2px solid var(--green-dim); border-left: 2px solid var(--green-dim); }
+  .corner-tr { top: 20px; right: 20px; border-top: 2px solid var(--green-dim); border-right: 2px solid var(--green-dim); }
+  .corner-bl { bottom: 20px; left: 20px; border-bottom: 2px solid var(--green-dim); border-left: 2px solid var(--green-dim); }
+  .corner-br { bottom: 20px; right: 20px; border-bottom: 2px solid var(--green-dim); border-right: 2px solid var(--green-dim); }
+
+  /* ── PAGE 2: CONFIG ── */
+  #page-config { flex-direction: column; align-items: center; justify-content: center; }
+  .config-panel {
+    width: 480px; border: 1px solid var(--border);
+    padding: 48px; position: relative;
+    background: var(--surface); box-shadow: 0 0 60px #00ff4111;
+  }
+  .config-panel::before {
+    content: 'PARAMETERS';
+    position: absolute; top: -10px; left: 32px;
+    font-size: 10px; letter-spacing: 4px; color: var(--green-dim);
+    background: var(--surface); padding: 0 8px;
+  }
+  .config-title { font-family: 'Orbitron', sans-serif; font-size: 22px; font-weight: 700; color: var(--green); letter-spacing: 4px; margin-bottom: 40px; text-shadow: var(--glow); }
+  .field-group { margin-bottom: 28px; }
+  .field-label { font-size: 10px; letter-spacing: 3px; color: var(--text-dim); margin-bottom: 8px; text-transform: uppercase; }
+  .field-row {
+    display: flex; align-items: center; gap: 12px;
+    border: 1px solid var(--border); padding: 0 16px;
+    background: var(--bg); transition: border-color 0.2s;
+  }
+  .field-row:focus-within { border-color: var(--green-dim); box-shadow: var(--glow); }
+  .field-icon { color: var(--text-dim); font-size: 14px; }
+  .field-input {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 20px; color: var(--green);
+    background: transparent; border: none; outline: none;
+    padding: 14px 0; width: 100%; caret-color: var(--green);
+  }
+  .field-input::placeholder { color: var(--text-dim); font-size: 14px; }
+  .field-hint { font-size: 10px; color: var(--text-dim); margin-top: 6px; letter-spacing: 1px; }
+  .divider { height: 1px; background: var(--border); margin: 32px 0; }
+  .computed { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; }
+  .computed-label { font-size: 10px; letter-spacing: 2px; color: var(--text-dim); }
+  .computed-value { font-family: 'Orbitron', sans-serif; font-size: 18px; font-weight: 700; color: var(--amber); text-shadow: 0 0 12px #ffcc0066; }
+  .launch-btn {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px; letter-spacing: 5px; color: var(--bg);
+    background: var(--green); border: none;
+    padding: 16px; width: 100%; cursor: pointer;
+    text-transform: uppercase; transition: all 0.2s;
+    box-shadow: var(--glow-lg);
+  }
+  .launch-btn:hover { letter-spacing: 7px; }
+  .launch-btn:active { transform: scale(0.98); }
+  .back-link { margin-top: 20px; font-size: 11px; color: var(--text-dim); cursor: pointer; letter-spacing: 2px; text-align: center; }
+  .back-link:hover { color: var(--text); }
+
+  /* ── PAGE 3: VIZ ── */
+  #page-viz { flex-direction: column; }
+  .viz-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 24px; border-bottom: 1px solid var(--border);
+    background: var(--surface); z-index: 10; flex-shrink: 0;
+  }
+  .viz-title { font-family: 'Orbitron', sans-serif; font-size: 14px; letter-spacing: 4px; color: var(--green); text-shadow: var(--glow); }
+  .status-row { display: flex; gap: 28px; align-items: center; }
+  .stat-item { text-align: right; }
+  .stat-label { font-size: 9px; letter-spacing: 2px; color: var(--text-dim); }
+  .stat-value { font-size: 16px; color: var(--green); }
+  .stat-value.red { color: var(--red); }
+  .stat-value.amber { font-size: 12px; color: var(--amber); max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 1s infinite; }
+  .pulse.idle { background: var(--text-dim); box-shadow: none; animation: none; }
+  .viz-canvas-wrap { position: relative; flex: 1; overflow: hidden; }
+  canvas#viz { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .lanes { position: absolute; bottom: 0; left: 0; right: 0; display: flex; pointer-events: none; z-index: 5; }
+  .lane { flex: 1; text-align: center; font-size: 9px; letter-spacing: 2px; color: var(--text-dim); padding: 8px 0; border-top: 1px solid var(--border); }
+  .log-panel { height: 110px; border-top: 1px solid var(--border); background: var(--surface); overflow-y: auto; padding: 8px 16px; flex-shrink: 0; }
+  .log-line { font-size: 11px; color: var(--text-dim); line-height: 1.8; }
+  .log-line.ok { color: var(--green-dim); }
+  .log-line.err { color: var(--red); }
+  .log-line .ts { color: var(--text-dim); margin-right: 8px; }
+  .stop-btn {
+    font-family: 'Share Tech Mono', monospace; font-size: 10px; letter-spacing: 3px;
+    color: var(--red); background: transparent; border: 1px solid var(--red);
+    padding: 6px 16px; cursor: pointer; transition: background 0.2s;
+  }
+  .stop-btn:hover { background: #ff313122; }
+
+  @keyframes fadeUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes expand { from { width:0; opacity:0; } to { width:80%; opacity:1; } }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+</style>
+</head>
+<body>
+
+<!-- PAGE 1: WELCOME -->
+<div id="page-welcome" class="page active">
+  <div class="welcome-grid"></div>
+  <div class="corner corner-tl"></div>
+  <div class="corner corner-tr"></div>
+  <div class="corner corner-bl"></div>
+  <div class="corner corner-br"></div>
+  <div class="welcome-content">
+    <div class="eyebrow">GAME-THEORETIC LOAD BALANCING SYSTEM</div>
+    <div class="main-title">STACKELBERG</div>
+    <div class="title-underline"></div>
+    <div class="subtitle">DISTRIBUTED QUERY ORCHESTRATION ENGINE</div>
+    <button class="enter-btn" onclick="show('page-config')"><span>[ INITIALIZE ]</span></button>
+  </div>
+</div>
+
+<!-- PAGE 2: CONFIG -->
+<div id="page-config" class="page">
+  <div class="config-panel">
+    <div class="config-title">TEST CONFIGURATION</div>
+    <div class="field-group">
+      <div class="field-label">// Concurrent Workers</div>
+      <div class="field-row">
+        <span class="field-icon">W:</span>
+        <input id="inp-workers" class="field-input" type="number" min="1" placeholder="500" oninput="updateComputed()"/>
+      </div>
+      <div class="field-hint">Parallel threads firing requests simultaneously</div>
+    </div>
+    <div class="field-group">
+      <div class="field-label">// Requests Per Worker</div>
+      <div class="field-row">
+        <span class="field-icon">R:</span>
+        <input id="inp-requests" class="field-input" type="number" min="1" placeholder="600" oninput="updateComputed()"/>
+      </div>
+      <div class="field-hint">SQL queries each worker will execute</div>
+    </div>
+    <div class="divider"></div>
+    <div class="computed">
+      <div class="computed-label">TOTAL REQUESTS</div>
+      <div class="computed-value" id="total-display">—</div>
+    </div>
+    <button class="launch-btn" onclick="launchTest()">EXECUTE LOAD TEST</button>
+    <div class="back-link" onclick="show('page-welcome')">← BACK</div>
+  </div>
+</div>
+
+<!-- PAGE 3: VIZ -->
+<div id="page-viz" class="page">
+  <div class="viz-header">
+    <div class="viz-title">LIVE TEST MONITOR</div>
+    <div class="status-row">
+      <div class="stat-item">
+        <div class="stat-label">SENT</div>
+        <div class="stat-value" id="stat-sent">0</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">OK</div>
+        <div class="stat-value" id="stat-ok">0</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">ERR</div>
+        <div class="stat-value red" id="stat-err">0</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">LAST SERVER</div>
+        <div class="stat-value amber" id="stat-server">—</div>
+      </div>
+      <div id="pulse-dot" class="pulse idle"></div>
+      <button class="stop-btn" onclick="stopTest()">■ STOP</button>
+    </div>
+  </div>
+  <div class="viz-canvas-wrap">
+    <canvas id="viz"></canvas>
+    <div class="lanes" id="lanes"></div>
+  </div>
+  <div class="log-panel" id="log-panel"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function show(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  $(id).classList.add('active');
+}
+
+function updateComputed() {
+  const w = parseInt($('inp-workers').value) || 0;
+  const r = parseInt($('inp-requests').value) || 0;
+  $('total-display').textContent = (w && r) ? (w * r).toLocaleString() : '—';
+}
+
+/* ── STATE ── */
+let es = null;
+let canvas, ctx;
+let particles = [];
+let stats = { sent: 0, ok: 0, err: 0 };
+let servers = {};
+let animFrame = null;
+
+/* ── LOG ── */
+function log(msg, type = '') {
+  const panel = $('log-panel');
+  const ts = new Date().toLocaleTimeString('en-GB', { hour12: false });
+  const line = document.createElement('div');
+  line.className = `log-line ${type}`;
+  line.innerHTML = `<span class="ts">[${ts}]</span>${msg}`;
+  panel.appendChild(line);
+  panel.scrollTop = panel.scrollHeight;
+  while (panel.children.length > 200) panel.removeChild(panel.firstChild);
+}
+
+/* ── LAUNCH ── */
+function launchTest() {
+  const w = parseInt($('inp-workers').value);
+  const r = parseInt($('inp-requests').value);
+  if (!w || !r || w < 1 || r < 1) {
+    alert('Please enter valid workers and requests values.');
+    return;
+  }
+
+  // Reset state
+  stats = { sent: 0, ok: 0, err: 0 };
+  particles = [];
+  servers = {};
+  ['stat-sent','stat-ok','stat-err'].forEach(id => $(id).textContent = '0');
+  $('stat-server').textContent = '—';
+  $('log-panel').innerHTML = '';
+  $('lanes').innerHTML = '';
+
+  show('page-viz');
+
+  canvas = $('viz');
+  ctx = canvas.getContext('2d');
+  resizeCanvas();
+  window.onresize = resizeCanvas;
+
+  $('pulse-dot').classList.remove('idle');
+
+  log(`Launching: ${w} workers × ${r} req/worker = ${(w*r).toLocaleString()} total requests`, 'ok');
+
+  // 1. Tell Spring Boot to execute curling.sh with these params
+  triggerCurl(w, r);
+
+  // 2. Open SSE stream to watch live results
+  startSSE(w, r);
+
+  if (animFrame) cancelAnimationFrame(animFrame);
+  loop();
+}
+
+/* ──────────────────────────────────────────────────────────
+   POST to Spring Boot → which runs:
+     curling.sh <workers> <requests_per_worker>
+   You need a Spring controller mapped to /api/run-curl
+   (see the RunCurlController.java below)
+────────────────────────────────────────────────────────── */
+async function triggerCurl(w, r) {
+  try {
+    log(`POST http://localhost:9090/api/run-curl?workers=${w}&requests=${r}`, '');
+    const res = await fetch(`http://localhost:9090/api/run-curl?workers=${w}&requests=${r}`, {
+      method: 'POST'
+    });
+    if (res.ok) {
+      log(`curling.sh launched on server (HTTP ${res.status})`, 'ok');
+    } else {
+      const body = await res.text();
+      log(`Backend error HTTP ${res.status}: ${body}`, 'err');
+    }
+  } catch (e) {
+    log(`Cannot reach localhost:9090 — is Spring Boot running? (${e.message})`, 'err');
+  }
+}
+
+/* ── SSE: live per-request events from /stream ── */
+function startSSE(w, r) {
+  if (es) es.close();
+  // The SSE endpoint streams one event per completed request
+  // Event data format: "serverName,httpStatusCode"
+  es = new EventSource(`http://localhost:9090/stream?workers=${w}&requests=${r}`);
+
+  es.onopen = () => log('SSE stream connected to /stream', 'ok');
+
+  es.onmessage = (e) => {
+    const parts   = e.data.split(',');
+    const server  = parts[0] || 'unknown';
+    const status  = parts[1] || '?';
+    const ok      = status === '200';
+
+    stats.sent++;
+    if (ok) stats.ok++; else stats.err++;
+
+    $('stat-sent').textContent = stats.sent.toLocaleString();
+    $('stat-ok').textContent   = stats.ok.toLocaleString();
+    $('stat-err').textContent  = stats.err.toLocaleString();
+    $('stat-server').textContent = server;
+
+    // Assign a lane per unique server
+    if (!(server in servers)) {
+      servers[server] = Object.keys(servers).length;
+      rebuildLanes();
+    }
+
+    const laneCount = Math.max(Object.keys(servers).length, 1);
+    const laneW     = canvas.width / laneCount;
+    const laneX     = servers[server] * laneW + laneW / 2;
+
+    particles.push({
+      x:     laneX + (Math.random() - 0.5) * laneW * 0.5,
+      y:     0,
+      speed: 1.5 + Math.random() * 2.5,
+      size:  2.5 + Math.random() * 2,
+      ok,
+      alpha: 1
+    });
+
+    if (!ok) log(`ERR — server: ${server} → HTTP ${status}`, 'err');
+  };
+
+  es.onerror = () => {
+    log('SSE stream ended', '');
+    es.close();
+    $('pulse-dot').classList.add('idle');
+  };
+}
+
+function rebuildLanes() {
+  $('lanes').innerHTML = '';
+  Object.keys(servers).forEach(name => {
+    const d = document.createElement('div');
+    d.className = 'lane';
+    d.textContent = name.toUpperCase();
+    $('lanes').appendChild(d);
+  });
+}
+
+/* ── STOP ── */
+function stopTest() {
+  if (es) { es.close(); es = null; }
+  $('pulse-dot').classList.add('idle');
+  log('Test stopped by user.', '');
+  // Optional: tell backend to kill the curling.sh process
+  fetch('http://localhost:9090/api/stop-curl', { method: 'POST' }).catch(() => {});
+}
+
+/* ── CANVAS ── */
+function resizeCanvas() {
+  if (!canvas) return;
+  canvas.width  = canvas.parentElement.clientWidth;
+  canvas.height = canvas.parentElement.clientHeight;
+}
+
+/* ── RENDER LOOP ── */
+function loop() {
+  if (!canvas || !ctx) { animFrame = requestAnimationFrame(loop); return; }
+
+  // Fade trail
+  ctx.fillStyle = 'rgba(2,11,2,0.22)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Lane dividers
+  const laneCount = Math.max(Object.keys(servers).length, 1);
+  const laneW     = canvas.width / laneCount;
+  ctx.strokeStyle = 'rgba(15,46,15,0.6)';
+  ctx.lineWidth   = 1;
+  ctx.setLineDash([6, 8]);
+  for (let i = 1; i < laneCount; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * laneW, 0);
+    ctx.lineTo(i * laneW, canvas.height);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Particles
+  particles = particles.filter(p => p.y < canvas.height + 20);
+
+  for (const p of particles) {
+    p.y     += p.speed;
+    p.alpha -= 0.003;
+
+    ctx.shadowColor = p.ok ? '#00ff41' : '#ff3131';
+    ctx.shadowBlur  = 10;
+    ctx.fillStyle   = p.ok
+      ? `rgba(0,255,65,${Math.max(p.alpha, 0)})`
+      : `rgba(255,49,49,${Math.max(p.alpha, 0)})`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  animFrame = requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

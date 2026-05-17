@@ -1,0 +1,79 @@
+version: '3.8'
+
+services:
+  postgres1:
+    image: postgres:15
+    container_name: postgres-server-1
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: pagila
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres1-data:/var/lib/postgresql/data
+    mem_limit: 128m
+    cpus: 0.25
+
+  postgres2:
+    image: postgres:15
+    container_name: postgres-server-2
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: pagila
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres2-data:/var/lib/postgresql/data
+    mem_limit: 32m
+    cpus: 1.0
+
+  postgres3:
+    image: postgres:15
+    container_name: postgres-server-3
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: pagila
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres3-data:/var/lib/postgresql/data
+    mem_limit: 64m
+    cpus: 1.0
+
+  # postgres4:
+  #   image: postgres:15
+  #   container_name: postgres-server-4
+  #   environment:
+  #     POSTGRES_USER: postgres
+  #     POSTGRES_PASSWORD: password
+  #     POSTGRES_DB: pagila
+  #   ports:
+  #     - "5435:5432"
+  #   volumes:
+  #     - postgres4-data:/var/lib/postgresql/data
+  #   mem_limit: 256m
+  #   cpus: 0.25
+
+  # postgres5:
+  #   image: postgres:15
+  #   container_name: postgres-server-5
+  #   environment:
+  #     POSTGRES_USER: postgres
+  #     POSTGRES_PASSWORD: password
+  #     POSTGRES_DB: pagila
+  #   ports:
+  #     - "5436:5432"
+  #   volumes:
+  #     - postgres5-data:/var/lib/postgresql/data
+  #   mem_limit: 4g
+  #   cpus: 4.0
+
+volumes:
+  postgres1-data:
+  postgres2-data:
+  postgres3-data:
+  postgres4-data:
+  postgres5-data:
